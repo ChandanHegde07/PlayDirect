@@ -1,0 +1,34 @@
+import { contextBridge, ipcRenderer } from 'electron';
+import { IPC } from '../ipc/channels';
+import type { GetAllRequest, GetAllResponse, LaunchRequest, LaunchResponse, RefreshProgress } from '../ipc/channels';
+
+/**
+ * Security posture:
+ * - contextIsolation: true (set in main window config) means this file runs
+ *   in an isolated world; window.playdirect below is the ONLY surface the
+ *   renderer can touch.
+ * - No direct ipcRenderer, Node, or fs access is exposed - every call is a
+ *   named, typed method that forwards to a specific validated IPC channel.
+ * - nodeIntegration is disabled in the renderer (see electron/main/index.ts),
+ *   so this preload boundary is the sole trust boundary for the entire app.
+ */
+const api = {
+  library: {
+    getAll: (req: GetAllRequest = {}): Promise<GetAllResponse> => ipcRenderer.invoke(IPC.LIBRARY_GET_ALL, req),
+    refresh: (): Promise<GetAllResponse> => ipcRenderer.invoke(IPC.LIBRARY_REFRESH),
+    toggleFavorite: (gameId: string): Promise<{ ok: boolean }> => ipcRenderer.invoke(IPC.LIBRARY_TOGGLE_FAVORITE, gameId),
+    hide: (gameId: string): Promise<{ ok: boolean }> => ipcRenderer.invoke(IPC.LIBRARY_HIDE, gameId),
+    onRefreshProgress: (callback: (progress: RefreshProgress) => void) => {
+      const listener = (_e: Electron.IpcRendererEvent, progress: RefreshProgress) => callback(progress);
+      ipcRenderer.on(IPC.LIBRARY_REFRESH_PROGRESS, listener);
+      return () => ipcRenderer.removeListener(IPC.LIBRARY_REFRESH_PROGRESS, listener);
+    },
+  },
+  game: {
+    launch: (gameId: string): Promise<LaunchResponse> => ipcRenderer.invoke(IPC.GAME_LAUNCH, { gameId } as LaunchRequest),
+  },
+};
+
+export type PlayDirectApi = typeof api;
+
+contextBridge.exposeInMainWorld('playdirect', api);

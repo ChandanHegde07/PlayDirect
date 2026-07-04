@@ -1,0 +1,45 @@
+appId: com.playdirect.app
+productName: PlayDirect
+copyright: Copyright © PlayDirect
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - package.json
+asarUnpack:
+  - '**/node_modules/better-sqlite3/**/*'
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: build/icon.ico
+  # signingHashAlgorithms / certificateFile / certificatePassword supplied via
+  # CI secrets (CSC_LINK / CSC_KEY_PASSWORD env vars), never committed.
+
+mac:
+  target:
+    - target: dmg
+      arch: [x64, arm64]
+  icon: build/icon.icns
+  category: public.app-category.games
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  # notarize requires APPLE_ID / APPLE_APP_SPECIFIC_PASSWORD / APPLE_TEAM_ID
+  # env vars in CI; electron-builder handles notarization automatically
+  # when those are present.
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+
+publish:
+  provider: github
+  owner: your-org
+  repo: playdirect
