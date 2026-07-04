@@ -29,47 +29,37 @@
 @layer components {
   .app-shell {
     position: relative;
-    background:
-      radial-gradient(circle at 78% -10%, rgba(94, 234, 212, 0.08), transparent 34%),
-      linear-gradient(135deg, #090b0f 0%, #0d1118 55%, #0a0d12 100%);
+    background: #070707;
   }
-
-  .ambient {
-    position: absolute;
-    pointer-events: none;
-    border-radius: 999px;
-    filter: blur(100px);
-    opacity: 0.1;
-  }
-  .ambient-one { width: 360px; height: 360px; right: 5%; top: -180px; background: #5eead4; }
-  .ambient-two { width: 300px; height: 300px; left: 35%; bottom: -220px; background: #7c3aed; }
 
   .brand-mark {
     position: relative;
     width: 38px;
     height: 38px;
-    border-radius: 12px;
-    background: linear-gradient(145deg, #73f7df, #28bba9);
-    box-shadow: 0 8px 26px rgba(45, 212, 191, 0.2);
+    border-radius: 10px;
+    background: #ff3b30;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 10px 20px rgba(0, 0, 0, 0.22);
   }
   .brand-mark::before,
   .brand-mark::after {
     content: '';
     position: absolute;
-    background: #07110f;
+    background: #090909;
     border-radius: 2px;
   }
   .brand-mark::before { width: 7px; height: 20px; left: 11px; top: 9px; transform: skewY(-24deg); }
   .brand-mark::after { width: 7px; height: 14px; right: 10px; top: 9px; transform: skewY(24deg); }
-  .brand-mark span { position: absolute; width: 7px; height: 7px; right: 10px; bottom: 8px; border-radius: 50%; background: #07110f; }
+  .brand-mark span { position: absolute; width: 7px; height: 7px; right: 10px; bottom: 8px; border-radius: 50%; background: #090909; }
 
   .nav-item {
     @apply flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-slate-400 transition-all duration-200;
   }
-  .nav-item:hover { @apply bg-white/[0.04] text-slate-200; }
+  .nav-item:hover { @apply bg-white/[0.03] text-slate-100; }
   .nav-item-active {
-    @apply bg-signal/[0.08] text-signal;
-    box-shadow: inset 0 0 0 1px rgba(94, 234, 212, 0.07);
+    @apply text-white;
+    background: rgba(255, 255, 255, 0.05);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
   }
   .nav-icon { @apply flex h-5 w-5 shrink-0 items-center justify-center; }
   .nav-icon svg { @apply h-5 w-5 fill-current; }
@@ -78,45 +68,52 @@
   .platform-badge {
     @apply flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-white/[0.05] text-[9px] font-bold text-slate-500 transition-colors;
   }
-  .nav-item-active .platform-badge { @apply bg-signal/10 text-signal; }
+  .nav-item-active .platform-badge { @apply bg-white/[0.08] text-white; }
 
   .scan-button {
-    @apply flex w-full items-center justify-center gap-2.5 rounded-xl bg-signal px-3 py-3 text-sm font-bold text-base-950 transition-all disabled:opacity-60;
-    box-shadow: 0 8px 28px rgba(45, 212, 191, 0.14);
+    @apply flex w-full items-center justify-center gap-2.5 rounded-xl px-3 py-3 text-sm font-semibold text-white transition-all disabled:opacity-60;
+    background: #ff3b30;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.2);
   }
-  .scan-button:hover { @apply bg-teal-200; transform: translateY(-1px); }
+  .scan-button:hover { transform: translateY(-1px); filter: brightness(1.05); }
   .scan-button svg { @apply h-4 w-4 fill-none stroke-current transition-transform duration-500; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
   .search-input, .sort-select {
-    @apply rounded-xl border border-white/[0.07] bg-white/[0.035] placeholder:text-slate-600 focus:border-signal/30 focus:outline-none focus:ring-2 focus:ring-signal/10;
+    @apply rounded-xl border border-white/[0.07] bg-white/[0.03] placeholder:text-slate-600 focus:border-white/15 focus:outline-none focus:ring-2 focus:ring-white/5;
   }
   .sort-select { color-scheme: dark; }
 
   .game-card {
-    @apply rounded-2xl border border-white/[0.07] bg-base-900/80 transition-all duration-300;
-    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.16);
+    @apply rounded-2xl border border-white/[0.07] bg-base-900/90 transition-all duration-300;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
   }
   .game-card:hover {
-    border-color: rgba(94, 234, 212, 0.25);
-    transform: translateY(-4px);
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28), 0 0 30px rgba(45, 212, 191, 0.04);
+    border-color: rgba(255, 255, 255, 0.12);
+    transform: translateY(-3px);
+    box-shadow: 0 20px 44px rgba(0, 0, 0, 0.28);
   }
   .favorite-button {
-    @apply flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-base-950/70 text-sm backdrop-blur-md transition-transform hover:scale-110;
+    @apply flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-base-950/80 text-sm backdrop-blur-md transition-transform hover:scale-110;
   }
   .cover-placeholder {
-    @apply flex h-full w-full items-center justify-center;
-    background: radial-gradient(circle at 50% 30%, rgba(94,234,212,.12), transparent 42%), linear-gradient(145deg, #1a2029, #101319);
+    @apply flex h-full w-full items-center justify-center bg-base-800;
   }
   .cover-placeholder span { @apply font-display text-5xl font-bold text-white/10; }
-  .cover-shade { @apply absolute inset-0 bg-gradient-to-t from-base-950/80 via-transparent to-transparent opacity-70; }
+  .cover-shade { @apply absolute inset-0 bg-black/30; }
   .play-overlay {
-    @apply absolute left-1/2 top-1/2 z-10 flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 scale-75 items-center justify-center rounded-full bg-signal text-base-950 opacity-0 shadow-xl transition-all duration-300 disabled:opacity-40;
+    @apply absolute left-1/2 top-1/2 z-10 flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 scale-75 items-center justify-center rounded-full bg-white text-base-950 opacity-0 shadow-xl transition-all duration-300 disabled:opacity-40;
   }
   .play-overlay svg { @apply h-6 w-6 fill-current; }
   .game-card:hover .play-overlay { @apply scale-100 opacity-100; }
-  .platform-pill { @apply rounded-md bg-signal/[0.07] px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-signal/80; }
-  .play-button { @apply rounded-lg bg-white/[0.05] text-xs font-bold text-slate-300 transition-all hover:bg-signal hover:text-base-950 disabled:opacity-50; }
+  .platform-pill {
+    @apply rounded-md px-2 py-1 text-[9px] font-bold uppercase tracking-[0.18em];
+    background: rgba(255, 255, 255, 0.05);
+    color: #d6d3d1;
+  }
+  .play-button {
+    @apply rounded-lg border border-white/[0.08] bg-white/[0.04] text-xs font-semibold text-slate-100 transition-all hover:bg-white hover:text-base-950 disabled:opacity-50;
+  }
 }
 
 @layer utilities {

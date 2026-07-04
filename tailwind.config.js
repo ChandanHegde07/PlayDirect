@@ -6,21 +6,21 @@ export default {
     extend: {
       colors: {
         base: {
-          950: '#0b0d10',
-          900: '#12151a',
-          800: '#1a1e25',
-          700: '#252b34',
-          600: '#3a4250',
+          950: '#070707',
+          900: '#101010',
+          800: '#191717',
+          700: '#2b2726',
+          600: '#49413f',
         },
         signal: {
-          DEFAULT: '#5eead4', // teal signal accent - "a game is ready" glow
-          dim: '#2dd4bf',
+          DEFAULT: '#ff3b30', // vivid PlayDirect red
+          dim: '#ff6a2a',
         },
-        ember: '#f97350', // secondary accent for favorites/recent
+        ember: '#ff9f32', // warm orange highlight
       },
       fontFamily: {
-        display: ['"Space Grotesk"', 'sans-serif'],
-        body: ['"Inter"', 'sans-serif'],
+        display: ['"Avenir Next"', '"Segoe UI"', '"Helvetica Neue"', 'sans-serif'],
+        body: ['"SF Pro Text"', '"Avenir Next"', '"Segoe UI"', '"Helvetica Neue"', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'monospace'],
       },
       borderRadius: {

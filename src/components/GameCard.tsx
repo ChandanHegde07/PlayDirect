@@ -47,7 +47,7 @@ export function GameCard({ game }: { game: GameRecord }) {
         aria-label={game.isFavorite ? 'Remove from favorites' : 'Add to favorites'}
         className="favorite-button absolute top-3 right-3 z-20 no-drag"
       >
-        <span className={game.isFavorite ? 'text-ember' : 'text-slate-400'}>★</span>
+        <span className={game.isFavorite ? 'text-signal' : 'text-slate-400'}>★</span>
       </button>
 
       <div className="relative aspect-[3/4] bg-base-800 flex items-center justify-center overflow-hidden">
@@ -72,9 +72,9 @@ export function GameCard({ game }: { game: GameRecord }) {
       <div className="p-4">
         <div className="mb-2 flex items-center justify-between gap-2">
           <span className="platform-pill">{LAUNCHER_LABEL[game.launcher]}</span>
-          <span className="text-[10px] text-slate-600 font-mono">{formatSize(game.installedSizeBytes)}</span>
+          <span className="font-mono text-[10px] text-slate-600">{formatSize(game.installedSizeBytes)}</span>
         </div>
-        <h3 className="font-display text-[15px] font-semibold text-slate-100 truncate" title={game.title}>
+        <h3 className="font-display truncate text-[15px] font-semibold tracking-[0.01em] text-slate-100" title={game.title}>
           {game.title}
         </h3>
         <p className="mt-1 text-[11px] text-slate-500">{formatLastPlayed(game.lastPlayedAt)}</p>
@@ -85,7 +85,7 @@ export function GameCard({ game }: { game: GameRecord }) {
         >
           {launching ? 'Launching…' : 'Play now'}
         </button>
-        {launchError && <p className="text-xs text-ember mt-1">{launchError}</p>}
+        {launchError && <p className="mt-1 text-xs text-signal">{launchError}</p>}
       </div>
     </article>
   );

@@ -21,7 +21,7 @@ function createMainWindow(): void {
     height: 800,
     minWidth: 960,
     minHeight: 600,
-    backgroundColor: '#0b0d10',
+    backgroundColor: '#070707',
     show: false,
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),

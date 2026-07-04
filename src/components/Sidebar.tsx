@@ -17,14 +17,14 @@ export function Sidebar() {
   const activeLauncher = filter.launchers === 'all' ? null : filter.launchers[0];
 
   return (
-    <aside className="relative z-20 w-64 shrink-0 border-r border-white/[0.06] bg-base-950/70 backdrop-blur-xl flex flex-col p-4">
+    <aside className="relative z-20 flex w-64 shrink-0 flex-col border-r border-white/[0.06] bg-[#0b0b0b] p-4">
       <div className="drag-region flex items-center gap-3 px-2 pt-2 pb-7">
         <div className="brand-mark" aria-hidden="true">
           <span />
         </div>
         <div>
-          <h1 className="font-display text-xl font-bold tracking-tight text-white">PlayDirect</h1>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-signal/70">One library</p>
+          <h1 className="font-display text-xl font-semibold tracking-[0.01em] text-white">PlayDirect</h1>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-slate-500">One library</p>
         </div>
       </div>
 
@@ -74,7 +74,7 @@ export function Sidebar() {
           </svg>
           {isRefreshing ? 'Scanning library…' : 'Scan for games'}
         </button>
-        <p className="mt-3 text-center text-[10px] text-slate-700">PlayDirect v0.1.0</p>
+        <p className="mt-3 text-center text-[10px] tracking-[0.12em] text-slate-700">PlayDirect v0.1.0</p>
       </div>
     </aside>
   );
