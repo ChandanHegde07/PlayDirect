@@ -70,7 +70,6 @@ interface AcfManifest {
   appid?: string;
   name?: string;
   installdir?: string;
-  LastUpdated?: string;
   SizeOnDisk?: string;
   buildid?: string;
 }
@@ -84,7 +83,6 @@ async function readManifest(manifestPath: string): Promise<AcfManifest | null> {
       appid: state['appid'] as string,
       name: state['name'] as string,
       installdir: state['installdir'] as string,
-      LastUpdated: state['LastUpdated'] as string,
       SizeOnDisk: state['SizeOnDisk'] as string,
       buildid: state['buildid'] as string,
     };
@@ -141,7 +139,10 @@ export const steamIntegration: LauncherIntegration = {
             coverArtUrl: `https://cdn.cloudflare.steamstatic.com/steam/apps/${manifest.appid}/library_600x900.jpg`,
             version: manifest.buildid ?? null,
             installedSizeBytes: sizeBytes,
-            lastPlayedAt: manifest.LastUpdated ? Number(manifest.LastUpdated) * 1000 : null,
+            // Steam's LastUpdated is an installation/update timestamp, not
+            // play history. Keep this null so refreshes preserve PlayDirect's
+            // locally tracked last-played value.
+            lastPlayedAt: null,
             totalPlaytimeMinutes: null, // requires Steam Web API + API key, wired up in services/playtime.ts
           }),
         );

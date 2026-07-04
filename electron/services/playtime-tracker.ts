@@ -27,13 +27,18 @@ interface RunningProcess {
   command: string;
 }
 
+interface WindowsProcessJson {
+  ProcessId?: number;
+  ExecutablePath?: string;
+}
+
 function stripExecutableExtension(name: string): string {
   return name.replace(/\.exe$/i, '').toLowerCase();
 }
 
-function normalizePath(value: string): string {
+function normalizePath(value: string, platform: NodeJS.Platform = process.platform): string {
   const normalized = value.replace(/\\/g, '/').replace(/\/+$/, '');
-  return process.platform === 'win32' ? normalized.toLowerCase() : normalized;
+  return platform === 'win32' ? normalized.toLowerCase() : normalized;
 }
 
 function resolveExecutableName(game: GameRecord): string | null {
@@ -50,17 +55,63 @@ function resolveExecutableName(game: GameRecord): string | null {
   return baseName;
 }
 
-async function listRunningProcesses(): Promise<RunningProcess[]> {
-  if (process.platform === 'win32') {
-    const { stdout } = await execFileAsync('tasklist', ['/FO', 'CSV', '/NH'], { windowsHide: true });
-    return stdout
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter(Boolean)
-      .map((line) => line.replace(/^"([^"]+)".*$/, '$1'))
-      .filter(Boolean)
-      .map((name) => ({ name: stripExecutableExtension(name), command: name }));
+/** @internal Exported for platform-independent parser tests. */
+export function parseWindowsProcessJson(stdout: string): RunningProcess[] {
+  const trimmed = stdout.trim();
+  if (!trimmed) return [];
+
+  const parsed = JSON.parse(trimmed) as WindowsProcessJson | WindowsProcessJson[];
+  const rows = Array.isArray(parsed) ? parsed : [parsed];
+  return rows.flatMap((row) => {
+    if (!row.ExecutablePath) return [];
+    const command = normalizePath(row.ExecutablePath, 'win32');
+    return [{ name: stripExecutableExtension(path.basename(command)), command }];
+  });
+}
+
+/** @internal Exported for platform-independent parser tests. */
+export function parseTasklistFallback(stdout: string): RunningProcess[] {
+  return stdout
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .flatMap((line) => {
+      const match = line.match(/^"([^"]+)"/);
+      if (!match) return [];
+      return [{ name: stripExecutableExtension(match[1]), command: normalizePath(match[1], 'win32') }];
+    });
+}
+
+async function listWindowsProcesses(): Promise<RunningProcess[]> {
+  const script = [
+    'Get-CimInstance Win32_Process',
+    'Where-Object { $_.ExecutablePath }',
+    'Select-Object ProcessId, ExecutablePath',
+    'ConvertTo-Json -Compress',
+  ].join(' | ');
+
+  try {
+    const command = `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; ${script}`;
+    const { stdout } = await execFileAsync(
+      'powershell.exe',
+      ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', command],
+      { windowsHide: true, timeout: 10_000, maxBuffer: 10 * 1024 * 1024 },
+    );
+    const processes = parseWindowsProcessJson(stdout);
+    if (processes.length > 0) return processes;
+    log.debug('Windows process path query returned no accessible processes; falling back to tasklist');
+  } catch (error) {
+    // Some managed Windows installations restrict CIM. Process-name matching
+    // still keeps exact executable integrations working in that environment.
+    log.debug('Windows process path query failed; falling back to tasklist', error);
   }
+
+  const { stdout } = await execFileAsync('tasklist', ['/FO', 'CSV', '/NH'], { windowsHide: true });
+  return parseTasklistFallback(stdout);
+}
+
+async function listRunningProcesses(): Promise<RunningProcess[]> {
+  if (process.platform === 'win32') return listWindowsProcesses();
 
   const { stdout } = await execFileAsync('ps', ['-A', '-o', 'comm=']);
   return stdout
@@ -74,8 +125,10 @@ async function listRunningProcesses(): Promise<RunningProcess[]> {
 }
 
 function findMatchingProcess(session: ActiveSession, running: RunningProcess[]): RunningProcess | null {
-  if (session.detectedProcessName) {
-    return running.find((processInfo) => processInfo.name === session.detectedProcessName) ?? null;
+  const installPrefix = session.installDir ? `${session.installDir}/` : null;
+  if (installPrefix) {
+    const insideInstall = running.find((processInfo) => processInfo.command.startsWith(installPrefix));
+    if (insideInstall) return insideInstall;
   }
 
   if (session.executableName) {
@@ -84,9 +137,8 @@ function findMatchingProcess(session: ActiveSession, running: RunningProcess[]):
     if (exactMatch) return exactMatch;
   }
 
-  if (process.platform !== 'win32') {
-    const installPrefix = `${session.installDir}/`;
-    return running.find((processInfo) => processInfo.command.startsWith(installPrefix)) ?? null;
+  if (session.detectedProcessName) {
+    return running.find((processInfo) => processInfo.name === session.detectedProcessName) ?? null;
   }
 
   return null;
@@ -159,7 +211,7 @@ export function beginPlaytimeTracking(
 
   const executableName = resolveExecutableName(game);
   const installDir = normalizePath(game.installDir);
-  if (!executableName && (process.platform === 'win32' || !installDir)) return false;
+  if (!executableName && !installDir) return false;
 
   const session: ActiveSession = {
     gameId: game.id,
