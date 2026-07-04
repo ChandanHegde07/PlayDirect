@@ -1,9 +1,10 @@
 import { ipcMain, BrowserWindow } from 'electron';
 import log from 'electron-log';
 import { IPC } from './channels';
-import type { GetAllRequest, LaunchRequest, LaunchResponse } from './channels';
+import type { GetAllRequest, LaunchRequest, LaunchResponse, PlaytimeUpdatedEvent } from './channels';
 import { getAllGames, getGameById, setFavorite, setHidden, setLastPlayed } from '../database/db';
 import { refreshLibrary, findIntegration } from '../services/launcher-manager';
+import { beginPlaytimeTracking } from '../services/playtime-tracker';
 
 /** Every field from the renderer is untrusted input - validate shape before use. */
 function isNonEmptyString(x: unknown): x is string {
@@ -50,6 +51,9 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
       await integration.launch(game);
       const launchedAt = Date.now();
       setLastPlayed(game.id, launchedAt);
+      beginPlaytimeTracking(game, (event: PlaytimeUpdatedEvent) => {
+        getMainWindow()?.webContents.send(IPC.GAME_PLAYTIME_UPDATED, event);
+      });
       log.info(`Launched ${game.title} via ${game.launcher}`);
       return { ok: true, launchedAt };
     } catch (e) {

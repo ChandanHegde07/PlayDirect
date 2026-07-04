@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { GameRecord, LauncherId, LibraryFilter, SortKey } from '../types/game';
+import type { PlaytimeUpdatedEvent } from '../../electron/ipc/channels';
 
 interface GameStoreState {
   games: GameRecord[];
@@ -17,6 +18,7 @@ interface GameStoreState {
   setSort: (sortKey: SortKey, sortDir?: 'asc' | 'desc') => void;
   setLauncherFilter: (launchers: LauncherId[] | 'all') => void;
   toggleFavoritesOnly: () => void;
+  bindPlaytimeEvents: () => () => void;
 }
 
 const defaultFilter: LibraryFilter = {
@@ -28,6 +30,26 @@ const defaultFilter: LibraryFilter = {
 };
 
 let latestLibraryRequest = 0;
+function sortGamesForCurrentFilter(games: GameRecord[], filter: LibraryFilter): GameRecord[] {
+  if (filter.sortKey === 'recent') {
+    const direction = filter.sortDir === 'desc' ? -1 : 1;
+    games.sort((a, b) => ((a.lastPlayedAt ?? 0) - (b.lastPlayedAt ?? 0)) * direction);
+  }
+  return games;
+}
+
+function applyPlaytimeUpdate(games: GameRecord[], event: PlaytimeUpdatedEvent): GameRecord[] {
+  return games.map((game) =>
+    game.id === event.gameId
+      ? {
+          ...game,
+          totalPlaytimeMinutes: event.totalPlaytimeMinutes,
+          lastPlayedAt: event.lastPlayedAt,
+          updatedAt: event.updatedAt,
+        }
+      : game,
+  );
+}
 
 export const useGameStore = create<GameStoreState>((set, get) => ({
   games: [],
@@ -35,6 +57,14 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   isRefreshing: false,
   refreshStatus: {},
   filter: defaultFilter,
+
+  bindPlaytimeEvents: () => {
+    return window.playdirect.game.onPlaytimeUpdated((event) => {
+      set((state) => ({
+        games: sortGamesForCurrentFilter(applyPlaytimeUpdate([...state.games], event), state.filter),
+      }));
+    });
+  },
 
   loadLibrary: async () => {
     const requestId = ++latestLibraryRequest;
@@ -96,13 +126,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
         const games = state.games.map((game) =>
           game.id === gameId ? { ...game, lastPlayedAt: launchedAt, updatedAt: launchedAt } : game,
         );
-
-        if (state.filter.sortKey === 'recent') {
-          const direction = state.filter.sortDir === 'desc' ? -1 : 1;
-          games.sort((a, b) => ((a.lastPlayedAt ?? 0) - (b.lastPlayedAt ?? 0)) * direction);
-        }
-
-        return { games };
+        return { games: sortGamesForCurrentFilter(games, state.filter) };
       });
     }
     return result;

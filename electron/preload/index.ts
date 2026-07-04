@@ -1,6 +1,13 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { IPC } from '../ipc/channels';
-import type { GetAllRequest, GetAllResponse, LaunchRequest, LaunchResponse, RefreshProgress } from '../ipc/channels';
+import type {
+  GetAllRequest,
+  GetAllResponse,
+  LaunchRequest,
+  LaunchResponse,
+  PlaytimeUpdatedEvent,
+  RefreshProgress,
+} from '../ipc/channels';
 
 /**
  * Security posture:
@@ -26,6 +33,11 @@ const api = {
   },
   game: {
     launch: (gameId: string): Promise<LaunchResponse> => ipcRenderer.invoke(IPC.GAME_LAUNCH, { gameId } as LaunchRequest),
+    onPlaytimeUpdated: (callback: (event: PlaytimeUpdatedEvent) => void) => {
+      const listener = (_e: Electron.IpcRendererEvent, event: PlaytimeUpdatedEvent) => callback(event);
+      ipcRenderer.on(IPC.GAME_PLAYTIME_UPDATED, listener);
+      return () => ipcRenderer.removeListener(IPC.GAME_PLAYTIME_UPDATED, listener);
+    },
   },
 };
 

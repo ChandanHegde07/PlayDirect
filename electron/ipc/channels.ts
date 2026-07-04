@@ -12,7 +12,7 @@ export const IPC = {
   LIBRARY_TOGGLE_FAVORITE: 'library:toggle-favorite',
   LIBRARY_HIDE: 'library:hide',
   GAME_LAUNCH: 'game:launch',
-  GAME_LAUNCHED_EVENT: 'game:launched-event', // main -> renderer push
+  GAME_PLAYTIME_UPDATED: 'game:playtime-updated', // main -> renderer push
   SETTINGS_GET: 'settings:get',
   SETTINGS_SET: 'settings:set',
 } as const;
@@ -25,6 +25,14 @@ export interface LaunchResponse {
   ok: boolean;
   error?: string;
   launchedAt?: number;
+}
+
+export interface PlaytimeUpdatedEvent {
+  gameId: string;
+  totalPlaytimeMinutes: number;
+  lastPlayedAt: number;
+  updatedAt: number;
+  sessionMinutes: number;
 }
 
 export interface RefreshProgress {

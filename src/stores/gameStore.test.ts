@@ -1,9 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useGameStore } from './gameStore';
 import type { GameRecord } from '../types/game';
 
 const getAll = vi.fn(async () => ({ games: [] as GameRecord[] }));
 const toggleFavorite = vi.fn(async () => ({ ok: true }));
+let playtimeListener: ((event: { gameId: string; totalPlaytimeMinutes: number; lastPlayedAt: number; updatedAt: number }) => void) | null = null;
+let unbindPlaytimeEvents: (() => void) | null = null;
 
 vi.stubGlobal('window', {
   playdirect: {
@@ -14,7 +16,15 @@ vi.stubGlobal('window', {
       hide: vi.fn(async () => ({ ok: true })),
       onRefreshProgress: vi.fn(() => () => undefined),
     },
-    game: { launch: vi.fn() },
+    game: {
+      launch: vi.fn(),
+      onPlaytimeUpdated: vi.fn((callback) => {
+        playtimeListener = callback;
+        return () => {
+          playtimeListener = null;
+        };
+      }),
+    },
   },
 });
 
@@ -38,6 +48,7 @@ const game: GameRecord = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  playtimeListener = null;
   useGameStore.setState({
     games: [],
     isLoading: false,
@@ -51,6 +62,12 @@ beforeEach(() => {
       sortDir: 'asc',
     },
   });
+  unbindPlaytimeEvents = useGameStore.getState().bindPlaytimeEvents();
+});
+
+afterEach(() => {
+  unbindPlaytimeEvents?.();
+  unbindPlaytimeEvents = null;
 });
 
 describe('library navigation', () => {
@@ -83,5 +100,26 @@ describe('library navigation', () => {
 
     expect(toggleFavorite).toHaveBeenCalledWith(game.id);
     expect(useGameStore.getState().games).toEqual([]);
+  });
+
+  it('updates tracked playtime when a session-complete event arrives', () => {
+    useGameStore.setState((state) => ({
+      games: [game],
+      filter: { ...state.filter, sortKey: 'recent', sortDir: 'desc' },
+    }));
+
+    playtimeListener?.({
+      gameId: game.id,
+      totalPlaytimeMinutes: 95,
+      lastPlayedAt: 10,
+      updatedAt: 10,
+    });
+
+    expect(useGameStore.getState().games[0]).toMatchObject({
+      id: game.id,
+      totalPlaytimeMinutes: 95,
+      lastPlayedAt: 10,
+      updatedAt: 10,
+    });
   });
 });

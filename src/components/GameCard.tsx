@@ -27,6 +27,14 @@ function formatLastPlayed(ts: number | null): string {
   return `Played ${days}d ago`;
 }
 
+function formatPlaytime(totalMinutes: number | null): string {
+  if (!totalMinutes || totalMinutes < 1) return 'No playtime tracked';
+  if (totalMinutes < 60) return `${totalMinutes}m played`;
+
+  const hours = totalMinutes / 60;
+  return hours >= 10 ? `${Math.round(hours)}h played` : `${hours.toFixed(1)}h played`;
+}
+
 export function GameCard({ game }: { game: GameRecord }) {
   const { launchGame, toggleFavorite } = useGameStore();
   const [launching, setLaunching] = useState(false);
@@ -78,6 +86,7 @@ export function GameCard({ game }: { game: GameRecord }) {
           {game.title}
         </h3>
         <p className="mt-1 text-[11px] text-slate-500">{formatLastPlayed(game.lastPlayedAt)}</p>
+        <p className="mt-1 text-[11px] text-slate-600">{formatPlaytime(game.totalPlaytimeMinutes)}</p>
         <button
           onClick={handleLaunch}
           disabled={launching}

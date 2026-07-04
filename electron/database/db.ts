@@ -149,6 +149,23 @@ export function setLastPlayed(gameId: string, lastPlayedAt: number): void {
     .run({ id: gameId, lastPlayedAt });
 }
 
+export function addPlaytimeSession(gameId: string, startedAt: number, endedAt: number): GameRecord | null {
+  if (endedAt <= startedAt) return getGameById(gameId);
+
+  const sessionMinutes = Math.max(1, Math.round((endedAt - startedAt) / 60_000));
+  requireDb()
+    .prepare(`
+      UPDATE games
+      SET total_playtime_minutes = COALESCE(total_playtime_minutes, 0) + @sessionMinutes,
+          last_played_at = @endedAt,
+          updated_at = @endedAt
+      WHERE id = @id
+    `)
+    .run({ id: gameId, sessionMinutes, endedAt });
+
+  return getGameById(gameId);
+}
+
 export function getGameById(gameId: string): GameRecord | null {
   const row = requireDb().prepare('SELECT * FROM games WHERE id = ?').get(gameId);
   return row ? rowToGame(row) : null;
