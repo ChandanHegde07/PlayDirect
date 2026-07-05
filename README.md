@@ -1,9 +1,8 @@
 # PlayDirect
 
-![Status](https://img.shields.io/badge/status-working_scaffold-yellow)
-![Platform](https://img.shields.io/badge/platform-windows%20%7C%20macos-lightgrey)
-
 A cross-platform desktop game launcher built on **Electron**, **React**, and **TypeScript**. PlayDirect scans installed games from Steam, Epic Games, EA App, Ubisoft Connect, GOG Galaxy, Riot Client, and Battle.net into one unified, searchable library, and launches any game with one click.
+
+![PlayDirect Screenshot](images/Direct_Play.png)
 
 ---
 
@@ -92,3 +91,8 @@ PlayDirect/
 2. Register it in `ALL_INTEGRATIONS` in `electron/services/launcher-manager.ts`.
 3. Nothing else changes — database, IPC, and UI are all launcher-agnostic by design.
 
+---
+
+## License
+
+MIT
