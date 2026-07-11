@@ -63,6 +63,26 @@ Auto-update is wired via `electron-updater` against GitHub Releases. Update the 
 
 ---
 
+## Testing builds (manual install)
+
+PlayDirect is currently distributed as **manual installs** for testers — no auto-update is published yet.
+
+1. Build on the target OS (the `.dmg` must be built on macOS, the `.exe` on Windows):
+   ```bash
+   npm run build
+   ```
+2. Grab the installer from the `release/` folder:
+   - macOS: `release/PlayDirect-<version>.dmg`
+   - Windows: `release/PlayDirect Setup <version>.exe`
+3. Share that file with testers. To install:
+   - **macOS** — open the `.dmg` and drag PlayDirect to Applications. The build is unsigned, so on first launch use **right-click → Open** (or allow it under System Settings → Privacy & Security).
+   - **Windows** — run the `.exe`. The build is unsigned, so click **More info → Run anyway** if SmartScreen appears.
+4. To ship a new test build, bump `version` in `package.json`, rebuild, and share the new installer (testers reinstall over the old one).
+
+> Auto-updates are already wired via `electron-updater`; when you're ready to move off manual installs, publish releases to GitHub (e.g. `electron-builder --publish always`) and existing installs will update themselves.
+
+---
+
 ## Project layout
 
 ```
