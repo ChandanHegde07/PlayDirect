@@ -1,29 +1,272 @@
 /**
  * New Releases (Discover) data source.
  *
- * This returns a curated catalog of recent / upcoming notable releases so the
- * feature works fully offline and deterministically, with no API keys to
- * manage. It is intentionally structured so it can later be swapped for a live
- * source (RAWG, IGDB, Steam storefront, etc.) without touching the IPC layer,
- * preload, or UI: just make `getNewReleases()` async-fetch and map into the
- * same `NewRelease[]` shape.
+ * Resolution order for `getNewReleases()`:
+ *   1. Live fetch from the RAWG API   (when RAWG_API_KEY is configured)
+ *   2. On-disk cache                  (12h TTL; also used if the live call fails)
+ *   3. Curated fallback catalog       (always available, fully offline)
  *
- * Notes on the data:
- * - `coverArtUrl` uses Steam's public header CDN, which is allowed by the
- *   renderer CSP (`img-src https:`) and is stable per app id.
- * - `trailerUrl` uses a YouTube search URL rather than a hardcoded video id so
- *   the link is always valid and never rots. The URL is opened in the user's
- *   default browser (see the shell:open-external IPC handler), never embedded,
- *   which keeps the app's strict CSP and window-open policy intact.
+ * This layering means the feature is "live" when a key is present, but never
+ * breaks: no key, no network, or an API outage all degrade gracefully to
+ * cached-then-curated data. Nothing above this module (IPC, preload, UI) has to
+ * change regardless of which source answers.
+ *
+ * Get a free key at https://rawg.io/apidocs and run the app with
+ * `RAWG_API_KEY=... npm run dev` (or set it in the packaged environment).
  */
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import path from 'node:path';
 import type { NewRelease } from '../../src/types/game';
 
-function steamHeader(appId: number): string {
-  return `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/header.jpg`;
+// ---------------------------------------------------------------------------
+// Configuration (injected once from the main process at startup)
+// ---------------------------------------------------------------------------
+
+interface ReleasesConfig {
+  apiKey?: string;
+  /** Directory to persist the cache file in (usually app.getPath('userData')). */
+  cacheDir?: string;
+}
+
+let config: ReleasesConfig = {};
+
+/** Called once from electron/main. Replaces any previous configuration. */
+export function configureReleases(next: ReleasesConfig): void {
+  config = { ...next };
+}
+
+const CACHE_FILE = 'new-releases-cache.json';
+const CACHE_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
+const FETCH_TIMEOUT_MS = 10_000;
+const PAGE_SIZE = 24;
+const DETAIL_CONCURRENCY = 6;
+
+// ---------------------------------------------------------------------------
+// Public entry point
+// ---------------------------------------------------------------------------
+
+export interface GetReleasesOptions {
+  /** Bypass the cache and force a fresh live fetch. */
+  force?: boolean;
+}
+
+export async function getNewReleases(options: GetReleasesOptions = {}): Promise<NewRelease[]> {
+  // No key configured -> curated catalog (offline, deterministic).
+  if (!config.apiKey) return sortForDiscover(curatedReleases());
+
+  if (!options.force) {
+    const cached = await readCache();
+    if (cached) return cached;
+  }
+
+  try {
+    const live = await fetchLiveReleases(config.apiKey);
+    if (live.length > 0) {
+      await writeCache(live);
+      return sortForDiscover(live);
+    }
+  } catch (err) {
+    warn('live fetch failed, falling back', err);
+  }
+
+  // Live failed: prefer a (possibly stale) cache over the curated list.
+  const stale = await readCache(true);
+  return stale ?? sortForDiscover(curatedReleases());
+}
+
+// ---------------------------------------------------------------------------
+// RAWG live fetch
+// ---------------------------------------------------------------------------
+
+interface RawgListGame {
+  id: number;
+  slug: string;
+  name: string;
+  released: string | null;
+  background_image: string | null;
+  genres?: { name: string }[];
+  platforms?: { platform: { name: string } }[];
+}
+
+interface RawgListResponse {
+  results?: RawgListGame[];
+}
+
+interface RawgGameDetail {
+  description_raw?: string;
+  developers?: { name: string }[];
+}
+
+async function fetchLiveReleases(apiKey: string): Promise<NewRelease[]> {
+  const now = Date.now();
+  const from = isoDate(now - 60 * 86_400_000); // 60 days ago
+  const to = isoDate(now + 60 * 86_400_000); // 60 days ahead (upcoming)
+
+  const listUrl = new URL('https://api.rawg.io/api/games');
+  listUrl.searchParams.set('key', apiKey);
+  listUrl.searchParams.set('dates', `${from},${to}`);
+  listUrl.searchParams.set('ordering', '-released');
+  listUrl.searchParams.set('page_size', String(PAGE_SIZE));
+
+  const list = await fetchJson<RawgListResponse>(listUrl.toString());
+  const games = list.results ?? [];
+
+  // Enrich each game with a real summary + developer from its detail endpoint.
+  return mapLimit(games, DETAIL_CONCURRENCY, async (game) => {
+    let summary = '';
+    let developer: string | null = null;
+    try {
+      const detailUrl = new URL(`https://api.rawg.io/api/games/${game.id}`);
+      detailUrl.searchParams.set('key', apiKey);
+      const detail = await fetchJson<RawgGameDetail>(detailUrl.toString());
+      summary = summarize(detail.description_raw ?? '');
+      developer = detail.developers?.[0]?.name ?? null;
+    } catch (err) {
+      warn(`detail fetch failed for ${game.name}`, err);
+    }
+
+    return toNewRelease(game, summary, developer);
+  });
+}
+
+function toNewRelease(game: RawgListGame, summary: string, developer: string | null): NewRelease {
+  const title = game.name;
+  return {
+    id: `rawg:${game.id}`,
+    title,
+    summary: summary || `${title} — details coming soon.`,
+    releaseDate: game.released ?? '',
+    coverArtUrl: game.background_image ?? null,
+    // Prefer a YouTube search URL: always valid, and opened externally so the
+    // renderer CSP / window-open policy stay untouched.
+    trailerUrl: trailerSearch(title),
+    genres: (game.genres ?? []).map((g) => g.name).slice(0, 4),
+    platforms: (game.platforms ?? []).map((p) => p.platform.name),
+    developer,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Disk cache
+// ---------------------------------------------------------------------------
+
+interface CacheFile {
+  fetchedAt: number;
+  releases: NewRelease[];
+}
+
+function cachePath(): string | null {
+  return config.cacheDir ? path.join(config.cacheDir, CACHE_FILE) : null;
+}
+
+/** Returns cached releases, or null. Set `allowStale` to ignore the TTL. */
+async function readCache(allowStale = false): Promise<NewRelease[] | null> {
+  const file = cachePath();
+  if (!file) return null;
+  try {
+    const parsed = JSON.parse(await readFile(file, 'utf-8')) as CacheFile;
+    if (!Array.isArray(parsed.releases) || parsed.releases.length === 0) return null;
+    const fresh = Date.now() - parsed.fetchedAt < CACHE_TTL_MS;
+    if (!fresh && !allowStale) return null;
+    return sortForDiscover(parsed.releases);
+  } catch {
+    return null; // missing or corrupt cache is not an error
+  }
+}
+
+async function writeCache(releases: NewRelease[]): Promise<void> {
+  const file = cachePath();
+  if (!file) return;
+  try {
+    await mkdir(path.dirname(file), { recursive: true });
+    const payload: CacheFile = { fetchedAt: Date.now(), releases };
+    await writeFile(file, JSON.stringify(payload), 'utf-8');
+  } catch (err) {
+    warn('failed to write cache', err);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+async function fetchJson<T>(url: string): Promise<T> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, {
+      signal: controller.signal,
+      headers: { Accept: 'application/json', 'User-Agent': 'PlayDirect/0.1' },
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+    return (await res.json()) as T;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Runs `fn` over `items` with a bounded number of concurrent tasks. */
+async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = new Array(items.length);
+  let cursor = 0;
+  async function worker(): Promise<void> {
+    while (cursor < items.length) {
+      const index = cursor++;
+      results[index] = await fn(items[index]);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) || 0 }, worker));
+  return results;
+}
+
+/** Condense a long description into a short, card-friendly summary. */
+function summarize(raw: string, maxLength = 260): string {
+  const text = raw.replace(/\s+/g, ' ').trim();
+  if (text.length <= maxLength) return text;
+  const clipped = text.slice(0, maxLength);
+  const lastSpace = clipped.lastIndexOf(' ');
+  return `${clipped.slice(0, lastSpace > 0 ? lastSpace : maxLength).trimEnd()}…`;
 }
 
 function trailerSearch(title: string): string {
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(`${title} official trailer`)}`;
+}
+
+function isoDate(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+/**
+ * Orders releases the way a "what's coming" view should read: upcoming titles
+ * first in chronological order (this month, then next month, …), followed by
+ * already-released titles most-recent first. Games with an unknown date sink to
+ * the bottom.
+ */
+function sortForDiscover(releases: NewRelease[]): NewRelease[] {
+  const today = isoDate(Date.now());
+  const upcoming: NewRelease[] = [];
+  const released: NewRelease[] = [];
+  for (const r of releases) {
+    if (r.releaseDate && r.releaseDate >= today) upcoming.push(r);
+    else released.push(r);
+  }
+  upcoming.sort((a, b) => a.releaseDate.localeCompare(b.releaseDate)); // soonest first
+  released.sort((a, b) => b.releaseDate.localeCompare(a.releaseDate)); // most recent first
+  return [...upcoming, ...released];
+}
+
+function warn(message: string, err?: unknown): void {
+  // Deliberately console-only to keep this module free of electron imports so
+  // it stays unit-testable in a plain Node/vitest environment.
+  console.warn(`[new-releases] ${message}`, err ?? '');
+}
+
+// ---------------------------------------------------------------------------
+// Curated fallback catalog
+// ---------------------------------------------------------------------------
+
+function steamHeader(appId: number): string {
+  return `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/header.jpg`;
 }
 
 interface CuratedRelease {
@@ -150,11 +393,7 @@ const CURATED: CuratedRelease[] = [
   },
 ];
 
-/**
- * Returns curated new releases sorted newest-first. Async by design so a live
- * data source can be dropped in without changing any caller.
- */
-export async function getNewReleases(): Promise<NewRelease[]> {
+function curatedReleases(): NewRelease[] {
   return CURATED.map((r) => ({
     id: r.id,
     title: r.title,
@@ -165,5 +404,5 @@ export async function getNewReleases(): Promise<NewRelease[]> {
     genres: r.genres,
     platforms: r.platforms,
     developer: r.developer,
-  })).sort((a, b) => b.releaseDate.localeCompare(a.releaseDate));
+  }));
 }

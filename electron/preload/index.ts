@@ -8,6 +8,7 @@ import type {
   OpenExternalResponse,
   PlaytimeUpdatedEvent,
   RefreshProgress,
+  ReleasesRequest,
   ReleasesResponse,
 } from '../ipc/channels';
 
@@ -42,7 +43,7 @@ const api = {
     },
   },
   releases: {
-    getAll: (): Promise<ReleasesResponse> => ipcRenderer.invoke(IPC.RELEASES_GET_ALL),
+    getAll: (force = false): Promise<ReleasesResponse> => ipcRenderer.invoke(IPC.RELEASES_GET_ALL, { force } as ReleasesRequest),
     openTrailer: (url: string): Promise<OpenExternalResponse> => ipcRenderer.invoke(IPC.SHELL_OPEN_EXTERNAL, url),
   },
 };

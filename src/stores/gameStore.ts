@@ -28,7 +28,7 @@ interface GameStoreState {
   bindPlaytimeEvents: () => () => void;
 
   setView: (view: AppView) => void;
-  loadReleases: () => Promise<void>;
+  loadReleases: (force?: boolean) => Promise<void>;
   openTrailer: (url: string) => Promise<{ ok: boolean; error?: string }>;
 }
 
@@ -185,10 +185,10 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     }
   },
 
-  loadReleases: async () => {
+  loadReleases: async (force = false) => {
     set({ isLoadingReleases: true, releasesError: null });
     try {
-      const { releases } = await window.playdirect.releases.getAll();
+      const { releases } = await window.playdirect.releases.getAll(force);
       set({ releases });
     } catch (e) {
       set({ releasesError: (e as Error).message || 'Failed to load new releases' });

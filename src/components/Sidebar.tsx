@@ -87,7 +87,7 @@ export function Sidebar() {
           </svg>
           {isRefreshing ? 'Scanning library…' : 'Scan for games'}
         </button>
-        <p className="mt-3 text-center text-[10px] tracking-[0.12em] text-slate-700">PlayDirect v0.1.0</p>
+        <p className="mt-3 text-center text-[10px] tracking-[0.12em] text-slate-700">PlayDirect v1.0.2</p>
       </div>
     </aside>
   );

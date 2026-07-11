@@ -4,6 +4,7 @@ import log from 'electron-log';
 import { autoUpdater } from 'electron-updater';
 import { initDatabase } from '../database/db';
 import { registerIpcHandlers } from '../ipc/handlers';
+import { configureReleases } from '../services/new-releases';
 
 // Single-instance lock: prevent multiple copies fighting over the SQLite file
 // and the same launcher-protocol handlers.
@@ -60,6 +61,15 @@ function createMainWindow(): void {
 app.whenReady().then(() => {
   log.initialize();
   initDatabase(app.getPath('userData'));
+  // New Releases data source. The RAWG key is baked in at build time (__RAWG_API_KEY__
+  // from .env) so downloaded apps work with zero config; a RAWG_API_KEY env var
+  // still overrides it for local development. Falls back to the curated catalog
+  // when neither is present.
+  const bakedRawgKey = typeof __RAWG_API_KEY__ !== 'undefined' ? __RAWG_API_KEY__ : '';
+  configureReleases({
+    apiKey: process.env.RAWG_API_KEY || bakedRawgKey || undefined,
+    cacheDir: app.getPath('userData'),
+  });
   registerIpcHandlers(() => mainWindow);
   createMainWindow();
 

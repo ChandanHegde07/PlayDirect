@@ -7,6 +7,7 @@ import type {
   LaunchResponse,
   OpenExternalResponse,
   PlaytimeUpdatedEvent,
+  ReleasesRequest,
 } from './channels';
 import { getAllGames, getGameById, setFavorite, setHidden, setLastPlayed } from '../database/db';
 import { refreshLibrary, findIntegration } from '../services/launcher-manager';
@@ -83,8 +84,8 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
     }
   });
 
-  ipcMain.handle(IPC.RELEASES_GET_ALL, async () => {
-    return { releases: await getNewReleases() };
+  ipcMain.handle(IPC.RELEASES_GET_ALL, async (_event, req: ReleasesRequest = {}) => {
+    return { releases: await getNewReleases({ force: req?.force === true }) };
   });
 
   ipcMain.handle(IPC.SHELL_OPEN_EXTERNAL, async (_event, url: unknown): Promise<OpenExternalResponse> => {

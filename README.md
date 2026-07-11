@@ -98,8 +98,34 @@ PlayDirect/
 
 The **New Releases** view surfaces new and upcoming games, each with cover art, a short summary, and a trailer.
 
-- Data comes from `electron/services/new-releases.ts`, a curated, offline catalog. `getNewReleases()` is async by design, so it can be swapped for a live source (RAWG, IGDB, Steam storefront, etc.) without touching the IPC, preload, or UI layers.
-- Trailers open in the user's default browser via the `shell:open-external` IPC handler, which only accepts validated `https:` URLs. Nothing is embedded, so the app's strict CSP and window-open policy stay intact.
+Data is resolved by `electron/services/new-releases.ts` in this order:
+
+1. **Live** — fetched from the [RAWG API](https://rawg.io/apidocs) when `RAWG_API_KEY` is set.
+2. **Cache** — results are cached to `new-releases-cache.json` in the app's `userData` dir (12h TTL) and reused if a live call fails, so the view stays fast and works offline.
+3. **Curated fallback** — a built-in catalog used when no key is configured or everything else fails.
+
+Because of this layering the feature always works; adding a key just makes it live. Get a free key at [rawg.io/apidocs](https://rawg.io/apidocs).
+
+**Local development** — put the key in a `.env` file (gitignored):
+
+```bash
+cp .env.example .env       # then paste your key into RAWG_API_KEY
+npm run dev
+```
+
+**Shipping to users (zero config for them)** — the key in `.env` is baked into the packaged main-process bundle at build time via Vite's `define` (see `vite.config.ts`), so downloaded apps work with no setup:
+
+```bash
+npm run build              # reads .env, bakes RAWG_API_KEY into the app
+```
+
+In CI, set `RAWG_API_KEY` as an environment secret instead of committing `.env`.
+
+> **Security note:** a key baked into a distributed desktop app is extractable by anyone who unpacks it (asar is packaging, not encryption). RAWG's free key is low-risk and rate-limited, but if you need the key truly hidden, route requests through a small backend proxy and point the app at that instead.
+
+> **Licensing:** the New Releases view uses the RAWG free tier, which is for **personal, non-commercial use only** and requires attribution. A "Release data powered by RAWG" credit is shown at the bottom of the New Releases view to satisfy this. For any commercial use, switch to a paid RAWG plan (or another provider) and review their terms.
+
+The in-app **Refresh** button forces a fresh fetch that bypasses the cache. Trailers open in the user's default browser via the `shell:open-external` IPC handler, which only accepts validated `https:` URLs — nothing is embedded, so the app's strict CSP and window-open policy stay intact.
 
 ---
 

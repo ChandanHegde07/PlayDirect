@@ -19,6 +19,10 @@ export const IPC = {
   SETTINGS_SET: 'settings:set',
 } as const;
 
+export interface ReleasesRequest {
+  force?: boolean;
+}
+
 export interface ReleasesResponse {
   releases: NewRelease[];
 }

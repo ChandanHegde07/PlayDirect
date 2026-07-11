@@ -191,6 +191,23 @@
   .release-trailer-hero__icon svg { @apply h-4 w-4 fill-current; }
   .release-modal-body { @apply p-6; }
 
+  .releases-refresh {
+    @apply flex shrink-0 items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.04] px-3.5 py-2.5 text-sm font-semibold text-slate-200 transition-all hover:bg-white/[0.08] disabled:opacity-60;
+  }
+  .releases-refresh svg {
+    @apply h-4 w-4 fill-none stroke-current transition-transform duration-500;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .release-attribution {
+    @apply mt-10 flex flex-col items-center gap-1 border-t border-white/[0.05] pt-6 text-center text-[11px] text-slate-600;
+  }
+  .release-attribution__link {
+    @apply font-semibold text-slate-400 underline decoration-white/20 underline-offset-2 transition-colors hover:text-signal;
+  }
+  .release-attribution__note { @apply text-[10px] tracking-[0.08em] text-slate-700; }
+
   @keyframes release-fade {
     from { opacity: 0; }
     to { opacity: 1; }
