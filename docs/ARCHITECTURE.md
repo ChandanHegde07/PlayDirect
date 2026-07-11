@@ -59,6 +59,34 @@ Adding a new launcher means writing one new folder implementing this interface a
 4. Results are upserted into SQLite by stable ID (`launcher:hash`), preserving user-set fields (`isFavorite`, `isHidden`, `firstSeenAt`) across re-scans via `ON CONFLICT DO UPDATE` with `COALESCE`.
 5. Main returns the fresh, filtered game list; renderer replaces its Zustand `games` array.
 
+## New Releases (Discover) data source
+
+The New Releases view (`src/pages/NewReleases.tsx`) is a read-only discovery surface that is independent of the installed-library pipeline above. It is served by `electron/services/new-releases.ts`, which resolves data through three layers so the feature never breaks:
+
+1. **Live** — fetched from the [RAWG API](https://rawg.io/apidocs) when a key is configured. The game list is enriched with a real summary + developer via each title's detail endpoint, using bounded concurrency and per-request timeouts (`AbortController`).
+2. **Disk cache** — merged results are written to `new-releases-cache.json` in `app.getPath('userData')` with a 12h TTL. The cache is reused on subsequent loads and, crucially, used as a (possibly stale) fallback if a live call fails.
+3. **Curated fallback** — a built-in offline catalog, used when no key is present or every other source fails.
+
+```
+getNewReleases({ force })
+   │
+   ├─ no API key ─────────────▶ curated catalog
+   │
+   ├─ cache fresh (<12h) ─────▶ cached releases        (skipped when force=true)
+   │
+   ├─ live fetch ok ──────────▶ write cache ▶ live releases
+   │
+   └─ live fetch fails ───────▶ stale cache ▶ else curated catalog
+```
+
+Key design points:
+
+- **Zero-config for end users**: the RAWG key is injected at build time via Vite's `define` (`__RAWG_API_KEY__` in `vite.config.ts`, sourced from `.env`), so shipped apps work without any user setup. `RAWG_API_KEY` in the environment still overrides it for local development.
+- **Configuration is injected, not imported**: `configureReleases({ apiKey, cacheDir })` is called once from `electron/main/index.ts`. The service deliberately avoids importing `electron`/`electron-log` (it logs via `console`) so it stays unit-testable in a plain Node/Vitest environment.
+- **Ordering**: results are sorted upcoming-first (soonest release first), then already-released titles most-recent first, matching how a "what's coming" view should read.
+- **IPC surface**: two channels back this view — `releases:get-all` (with an optional `force` to bypass the cache) and `shell:open-external` (used to open trailer/attribution links in the OS browser). Both are declared in `electron/ipc/channels.ts` and exposed through `window.playdirect.releases`.
+- **Trailers are opened, never embedded**: to keep the renderer CSP and window-open policy intact, trailers open in the user's default browser rather than in an in-app iframe (see `docs/SECURITY.md`).
+
 ## Background monitoring / incremental scanning (roadmap item, architecture reserved)
 
 `refreshLibrary` is written to be callable safely on a timer or filesystem-watcher trigger. The intended production behavior (see `docs/ROADMAP.md`) is: `chokidar` watches each detected launcher's install-root directories; a debounced (~2s) partial re-scan of just the changed launcher fires `refreshLibrary` scoped to that one integration, instead of a full re-scan across all seven.

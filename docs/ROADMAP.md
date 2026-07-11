@@ -5,6 +5,7 @@
 - SQLite schema + upsert-based sync logic.
 - Steam and Epic integrations fully implemented; EA, Ubisoft, GOG, Riot, Battle.net stubbed with documented detection strategies.
 - Library UI: grid, search, sort, launcher filter, favorites.
+- New Releases (Discover) view: live RAWG data with disk cache + curated offline fallback, short summaries, and browser-opened trailers (see `docs/ARCHITECTURE.md`).
 
 ## Phase 1 — Detection completeness (2–3 weeks)
 - Implement EA App (registry + `.mfst`/EA Desktop cache parsing).
@@ -17,7 +18,7 @@
 ## Phase 2 — Live library & background scanning (1–2 weeks)
 - `chokidar` watchers on each detected launcher's library folders; debounced incremental re-scan on filesystem change instead of full manual refresh.
 - System tray presence + "launch on startup" option.
-- Metadata caching layer (cover art, descriptions) with a local cache dir and TTL, so repeated scans don't re-fetch static data.
+- Metadata caching layer (cover art, descriptions) with a local cache dir and TTL, so repeated scans don't re-fetch static data. *(Partially delivered: the New Releases service already implements a TTL-based JSON disk cache in `userData`; extend the same pattern to installed-library cover art/metadata.)*
 
 ## Phase 3 — Playtime & achievements (2 weeks)
 - Steam Web API integration (owned games, playtime, achievements) — requires user-supplied Steam API key stored via `electron-store` (encrypted at rest with `safeStorage`).

@@ -3,6 +3,10 @@
 ## Unit tests (Vitest)
 Target pure logic with no Electron runtime dependency: the VDF parser (`electron/utils/vdf.test.ts`), ID hashing (`stableGameId`), filter/sort query building, and Zustand store reducers. Run with `npm test`.
 
+The New Releases feature is covered here too, since its service is deliberately free of `electron` imports:
+- `electron/services/new-releases.test.ts` — verifies the curated fallback (non-empty, unique ids, https trailer URLs), the live RAWG path with a stubbed global `fetch` (list + per-game detail requests, field mapping), fallback to the curated catalog when the live fetch fails, and the upcoming-first ordering.
+- `src/stores/gameStore.test.ts` — covers the New Releases store slice: switching to the releases view triggers a single fetch, already-loaded releases are not re-fetched, navigating back to a platform restores the library view, load errors are captured, and `openTrailer` delegates to the preload bridge.
+
 ## Integration tests
 Exercise `electron/database/db.ts` against a real temporary SQLite file (not mocked) to verify upsert semantics — especially that `isFavorite`/`isHidden`/`firstSeenAt` survive a re-scan while `title`/`installedSizeBytes`/etc. update. Exercise `launcher-manager.refreshLibrary()` against integrations swapped for fixtures that return canned `ScanResult`s, verifying partial-failure isolation (one integration throwing doesn't drop the others' results).
 
