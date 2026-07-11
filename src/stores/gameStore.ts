@@ -1,6 +1,8 @@
 import { create } from 'zustand';
-import type { GameRecord, LauncherId, LibraryFilter, SortKey } from '../types/game';
+import type { GameRecord, LauncherId, LibraryFilter, NewRelease, SortKey } from '../types/game';
 import type { PlaytimeUpdatedEvent } from '../../electron/ipc/channels';
+
+export type AppView = 'library' | 'releases';
 
 interface GameStoreState {
   games: GameRecord[];
@@ -8,6 +10,11 @@ interface GameStoreState {
   isRefreshing: boolean;
   refreshStatus: Record<string, 'started' | 'completed' | 'failed'>;
   filter: LibraryFilter;
+
+  view: AppView;
+  releases: NewRelease[];
+  isLoadingReleases: boolean;
+  releasesError: string | null;
 
   loadLibrary: () => Promise<void>;
   refreshLibrary: () => Promise<void>;
@@ -19,6 +26,10 @@ interface GameStoreState {
   setLauncherFilter: (launchers: LauncherId[] | 'all') => void;
   toggleFavoritesOnly: () => void;
   bindPlaytimeEvents: () => () => void;
+
+  setView: (view: AppView) => void;
+  loadReleases: () => Promise<void>;
+  openTrailer: (url: string) => Promise<{ ok: boolean; error?: string }>;
 }
 
 const defaultFilter: LibraryFilter = {
@@ -57,6 +68,11 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   isRefreshing: false,
   refreshStatus: {},
   filter: defaultFilter,
+
+  view: 'library',
+  releases: [],
+  isLoadingReleases: false,
+  releasesError: null,
 
   bindPlaytimeEvents: () => {
     return window.playdirect.game.onPlaytimeUpdated((event) => {
@@ -144,7 +160,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
 
   setLauncherFilter: (launchers) => {
     // Library/platform navigation exits the dedicated Favorites view.
-    set((state) => ({ filter: { ...state.filter, launchers, favoritesOnly: false } }));
+    set((state) => ({ view: 'library', filter: { ...state.filter, launchers, favoritesOnly: false } }));
     void get().loadLibrary();
   },
 
@@ -152,6 +168,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     // Favorites is a top-level view across every launcher, not an additional
     // constraint carried over from the previously selected platform.
     set((state) => ({
+      view: 'library',
       filter: {
         ...state.filter,
         launchers: 'all',
@@ -159,5 +176,28 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
       },
     }));
     void get().loadLibrary();
+  },
+
+  setView: (view) => {
+    set({ view });
+    if (view === 'releases' && get().releases.length === 0 && !get().isLoadingReleases) {
+      void get().loadReleases();
+    }
+  },
+
+  loadReleases: async () => {
+    set({ isLoadingReleases: true, releasesError: null });
+    try {
+      const { releases } = await window.playdirect.releases.getAll();
+      set({ releases });
+    } catch (e) {
+      set({ releasesError: (e as Error).message || 'Failed to load new releases' });
+    } finally {
+      set({ isLoadingReleases: false });
+    }
+  },
+
+  openTrailer: async (url) => {
+    return window.playdirect.releases.openTrailer(url);
   },
 }));

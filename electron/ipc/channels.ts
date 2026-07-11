@@ -3,7 +3,7 @@
  * Imported by main, preload, and renderer so a mismatch is a compile error,
  * not a runtime surprise.
  */
-import type { GameRecord, LibraryFilter } from '../../src/types/game';
+import type { GameRecord, LibraryFilter, NewRelease } from '../../src/types/game';
 
 export const IPC = {
   LIBRARY_GET_ALL: 'library:get-all',
@@ -13,9 +13,20 @@ export const IPC = {
   LIBRARY_HIDE: 'library:hide',
   GAME_LAUNCH: 'game:launch',
   GAME_PLAYTIME_UPDATED: 'game:playtime-updated', // main -> renderer push
+  RELEASES_GET_ALL: 'releases:get-all',
+  SHELL_OPEN_EXTERNAL: 'shell:open-external',
   SETTINGS_GET: 'settings:get',
   SETTINGS_SET: 'settings:set',
 } as const;
+
+export interface ReleasesResponse {
+  releases: NewRelease[];
+}
+
+export interface OpenExternalResponse {
+  ok: boolean;
+  error?: string;
+}
 
 export interface LaunchRequest {
   gameId: string;

@@ -12,9 +12,11 @@ const LAUNCHERS: { id: LauncherId; label: string; short: string }[] = [
 ];
 
 export function Sidebar() {
-  const { filter, setLauncherFilter, toggleFavoritesOnly, refreshLibrary, isRefreshing, games } = useGameStore();
+  const { filter, view, setView, setLauncherFilter, toggleFavoritesOnly, refreshLibrary, isRefreshing, games } =
+    useGameStore();
 
   const activeLauncher = filter.launchers === 'all' ? null : filter.launchers[0];
+  const inLibrary = view === 'library';
 
   return (
     <aside className="relative z-20 flex w-64 shrink-0 flex-col border-r border-white/[0.06] bg-[#0b0b0b] p-4">
@@ -30,7 +32,7 @@ export function Sidebar() {
 
       <button
         onClick={() => setLauncherFilter('all')}
-        className={`nav-item no-drag ${activeLauncher === null && !filter.favoritesOnly ? 'nav-item-active' : ''}`}
+        className={`nav-item no-drag ${inLibrary && activeLauncher === null && !filter.favoritesOnly ? 'nav-item-active' : ''}`}
       >
         <span className="nav-icon">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h6.5V12H4zM13.5 5.5H20V12h-6.5zM4 15h6.5v3.5H4zM13.5 15H20v3.5h-6.5z" /></svg>
@@ -41,10 +43,21 @@ export function Sidebar() {
 
       <button
         onClick={() => toggleFavoritesOnly()}
-        className={`nav-item no-drag ${filter.favoritesOnly ? 'nav-item-active' : ''}`}
+        className={`nav-item no-drag ${inLibrary && filter.favoritesOnly ? 'nav-item-active' : ''}`}
       >
         <span className="nav-icon star-icon">★</span>
         <span className="flex-1">Favorites</span>
+      </button>
+
+      <button
+        onClick={() => setView('releases')}
+        className={`nav-item no-drag ${view === 'releases' ? 'nav-item-active' : ''}`}
+      >
+        <span className="nav-icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 7 9 5-9 5zM4 5v14" /></svg>
+        </span>
+        <span className="flex-1">New Releases</span>
+        <span className="nav-badge">NEW</span>
       </button>
 
       <div className="mt-7">
@@ -54,7 +67,7 @@ export function Sidebar() {
             <button
               key={l.id}
               onClick={() => setLauncherFilter([l.id])}
-              className={`nav-item no-drag ${activeLauncher === l.id ? 'nav-item-active' : ''}`}
+              className={`nav-item no-drag ${inLibrary && activeLauncher === l.id ? 'nav-item-active' : ''}`}
             >
               <span className="platform-badge">{l.short}</span>
               <span className="truncate">{l.label}</span>

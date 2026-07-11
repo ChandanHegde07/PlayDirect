@@ -43,6 +43,26 @@ export interface LauncherIntegration {
   launch(game: GameRecord): Promise<void>;
 }
 
+/**
+ * A newly released or upcoming game surfaced in the Discover view. This is
+ * editorial/catalog data (not something the user owns), so it deliberately
+ * shares nothing with GameRecord beyond a title and cover.
+ */
+export interface NewRelease {
+  id: string;
+  title: string;
+  /** One or two sentence hook shown on the card and in the detail modal. */
+  summary: string;
+  /** ISO date string (YYYY-MM-DD) of the release. */
+  releaseDate: string;
+  coverArtUrl: string | null;
+  /** External trailer URL (opened in the user's browser, never embedded). */
+  trailerUrl: string | null;
+  genres: string[];
+  platforms: string[];
+  developer: string | null;
+}
+
 export type SortKey = 'name' | 'recent' | 'installDate' | 'platform' | 'size';
 
 export interface LibraryFilter {

@@ -9,6 +9,7 @@ A cross-platform desktop game launcher built on **Electron**, **React**, and **T
 ## Features
 
 - **Unified library view** — all your games, all launchers, one searchable grid
+- **New Releases discovery** — browse new and upcoming titles with a short summary, cover art, and a one-click trailer that opens in your browser
 - **Search, sort, and filter** — by launcher, favorites, name, recency, install date, or size
 - **Favorites** — star the games you play most
 - **One-click launch** — directly launches the installed executable via each launcher's protocol
@@ -70,15 +71,15 @@ PlayDirect/
 │   ├── main/           # app lifecycle, window creation, security config
 │   ├── preload/        # the only bridge exposed to the renderer
 │   ├── ipc/            # channel contract + validated handlers
-│   ├── services/       # launcher-manager: orchestrates all scans
+│   ├── services/       # launcher-manager (scans) + new-releases (Discover catalog)
 │   ├── integrations/    # one folder per launcher, same interface
 │   ├── database/       # better-sqlite3 schema + queries
 │   └── utils/          # vdf parser, etc.
 ├── src/
-│   ├── components/      # GameCard, Sidebar, TopBar
-│   ├── pages/           # Library
+│   ├── components/      # GameCard, Sidebar, TopBar, ReleaseCard, ReleaseModal
+│   ├── pages/           # Library, NewReleases
 │   ├── stores/          # Zustand game store
-│   └── types/           # shared GameRecord / IPC types
+│   └── types/           # shared GameRecord / NewRelease / IPC types
 ├── e2e/                 # Playwright end-to-end tests
 └── docs/                # architecture, security, roadmap, testing
 ```
@@ -90,6 +91,15 @@ PlayDirect/
 1. Create `electron/integrations/<name>/index.ts` implementing `LauncherIntegration` from `src/types/game.ts` (`isInstalled`, `scan`, `launch`).
 2. Register it in `ALL_INTEGRATIONS` in `electron/services/launcher-manager.ts`.
 3. Nothing else changes — database, IPC, and UI are all launcher-agnostic by design.
+
+---
+
+## New Releases (Discover)
+
+The **New Releases** view surfaces new and upcoming games, each with cover art, a short summary, and a trailer.
+
+- Data comes from `electron/services/new-releases.ts`, a curated, offline catalog. `getNewReleases()` is async by design, so it can be swapped for a live source (RAWG, IGDB, Steam storefront, etc.) without touching the IPC, preload, or UI layers.
+- Trailers open in the user's default browser via the `shell:open-external` IPC handler, which only accepts validated `https:` URLs. Nothing is embedded, so the app's strict CSP and window-open policy stay intact.
 
 ---
 

@@ -65,6 +65,10 @@
   .nav-icon svg { @apply h-5 w-5 fill-current; }
   .star-icon { @apply text-base; }
   .nav-count { @apply rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] text-slate-500; }
+  .nav-badge {
+    @apply rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.12em] text-white;
+    background: #ff3b30;
+  }
   .platform-badge {
     @apply flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-white/[0.05] text-[9px] font-bold text-slate-500 transition-colors;
   }
@@ -113,6 +117,87 @@
   }
   .play-button {
     @apply rounded-lg border border-white/[0.08] bg-white/[0.04] text-xs font-semibold text-slate-100 transition-all hover:bg-white hover:text-base-950 disabled:opacity-50;
+  }
+
+  /* --- New Releases (Discover) --- */
+  .release-card {
+    @apply cursor-pointer overflow-hidden rounded-2xl border border-white/[0.07] bg-base-900/90 transition-all duration-300;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+  }
+  .release-card:hover {
+    border-color: rgba(255, 255, 255, 0.12);
+    transform: translateY(-3px);
+    box-shadow: 0 20px 44px rgba(0, 0, 0, 0.28);
+  }
+  .release-card-shade {
+    @apply pointer-events-none absolute inset-0;
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0) 45%, rgba(0, 0, 0, 0.55) 100%);
+  }
+  .release-date-pill {
+    @apply absolute left-3 top-3 rounded-full px-2.5 py-1 text-[10px] font-semibold tracking-wide text-slate-200 backdrop-blur-md;
+    background: rgba(9, 9, 9, 0.7);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  .release-date-pill--upcoming { color: #ffb4af; }
+  .release-play-cue {
+    @apply absolute right-3 bottom-3 flex h-9 w-9 items-center justify-center rounded-full bg-white text-base-950 opacity-0 shadow-lg transition-all duration-300;
+    transform: scale(0.8);
+  }
+  .release-play-cue svg { @apply h-4 w-4 fill-current; }
+  .release-card:hover .release-play-cue { @apply opacity-100; transform: scale(1); }
+  .release-tag {
+    @apply rounded-md px-2 py-1 text-[9px] font-bold uppercase tracking-[0.14em];
+    background: rgba(255, 59, 48, 0.12);
+    color: #ffb4af;
+  }
+  .release-tag--muted {
+    background: rgba(255, 255, 255, 0.05);
+    color: #d6d3d1;
+  }
+
+  .release-modal-backdrop {
+    @apply fixed inset-0 z-50 flex items-center justify-center p-6;
+    background: rgba(3, 3, 3, 0.72);
+    backdrop-filter: blur(6px);
+    animation: release-fade 0.16s ease-out;
+  }
+  .release-modal {
+    @apply relative w-full max-w-2xl overflow-hidden rounded-2xl border border-white/[0.09] bg-base-900;
+    max-height: 88vh;
+    overflow-y: auto;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+    animation: release-pop 0.18s ease-out;
+  }
+  .release-modal-close {
+    @apply absolute right-3 top-3 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-white/10 text-slate-200 backdrop-blur-md transition-colors;
+    background: rgba(9, 9, 9, 0.7);
+  }
+  .release-modal-close:hover { @apply text-white; background: rgba(255, 59, 48, 0.85); }
+  .release-modal-close svg { @apply h-4 w-4 fill-none stroke-current; stroke-width: 2; stroke-linecap: round; }
+  .release-modal-hero-shade {
+    @apply pointer-events-none absolute inset-0;
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0.1) 0%, rgba(10, 10, 10, 0.85) 100%);
+  }
+  .release-trailer-hero {
+    @apply absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-2.5 rounded-full px-5 py-3 text-sm font-semibold text-white transition-all disabled:opacity-60;
+    background: rgba(9, 9, 9, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    backdrop-filter: blur(4px);
+  }
+  .release-trailer-hero:hover { background: #ff3b30; transform: translate(-50%, -50%) scale(1.03); }
+  .release-trailer-hero__icon {
+    @apply flex h-7 w-7 items-center justify-center rounded-full bg-white text-base-950;
+  }
+  .release-trailer-hero__icon svg { @apply h-4 w-4 fill-current; }
+  .release-modal-body { @apply p-6; }
+
+  @keyframes release-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes release-pop {
+    from { opacity: 0; transform: translateY(8px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
   }
 }
 

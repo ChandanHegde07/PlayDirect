@@ -5,8 +5,10 @@ import type {
   GetAllResponse,
   LaunchRequest,
   LaunchResponse,
+  OpenExternalResponse,
   PlaytimeUpdatedEvent,
   RefreshProgress,
+  ReleasesResponse,
 } from '../ipc/channels';
 
 /**
@@ -38,6 +40,10 @@ const api = {
       ipcRenderer.on(IPC.GAME_PLAYTIME_UPDATED, listener);
       return () => ipcRenderer.removeListener(IPC.GAME_PLAYTIME_UPDATED, listener);
     },
+  },
+  releases: {
+    getAll: (): Promise<ReleasesResponse> => ipcRenderer.invoke(IPC.RELEASES_GET_ALL),
+    openTrailer: (url: string): Promise<OpenExternalResponse> => ipcRenderer.invoke(IPC.SHELL_OPEN_EXTERNAL, url),
   },
 };
 

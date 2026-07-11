@@ -1,14 +1,35 @@
-import { ipcMain, BrowserWindow } from 'electron';
+import { ipcMain, BrowserWindow, shell } from 'electron';
 import log from 'electron-log';
 import { IPC } from './channels';
-import type { GetAllRequest, LaunchRequest, LaunchResponse, PlaytimeUpdatedEvent } from './channels';
+import type {
+  GetAllRequest,
+  LaunchRequest,
+  LaunchResponse,
+  OpenExternalResponse,
+  PlaytimeUpdatedEvent,
+} from './channels';
 import { getAllGames, getGameById, setFavorite, setHidden, setLastPlayed } from '../database/db';
 import { refreshLibrary, findIntegration } from '../services/launcher-manager';
 import { beginPlaytimeTracking } from '../services/playtime-tracker';
+import { getNewReleases } from '../services/new-releases';
 
 /** Every field from the renderer is untrusted input - validate shape before use. */
 function isNonEmptyString(x: unknown): x is string {
   return typeof x === 'string' && x.length > 0;
+}
+
+/**
+ * Only ever hand off well-formed https URLs to the OS browser. This blocks
+ * `file:`, `javascript:`, arbitrary custom protocols, and malformed input from
+ * ever reaching shell.openExternal, which is the whole trust concern here.
+ */
+function isSafeExternalUrl(x: unknown): x is string {
+  if (!isNonEmptyString(x)) return false;
+  try {
+    return new URL(x).protocol === 'https:';
+  } catch {
+    return false;
+  }
 }
 
 export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): void {
@@ -58,6 +79,21 @@ export function registerIpcHandlers(getMainWindow: () => BrowserWindow | null): 
       return { ok: true, launchedAt };
     } catch (e) {
       log.error(`Launch failed for ${game.title}`, e);
+      return { ok: false, error: (e as Error).message };
+    }
+  });
+
+  ipcMain.handle(IPC.RELEASES_GET_ALL, async () => {
+    return { releases: await getNewReleases() };
+  });
+
+  ipcMain.handle(IPC.SHELL_OPEN_EXTERNAL, async (_event, url: unknown): Promise<OpenExternalResponse> => {
+    if (!isSafeExternalUrl(url)) return { ok: false, error: 'Invalid or unsupported URL' };
+    try {
+      await shell.openExternal(url);
+      return { ok: true };
+    } catch (e) {
+      log.error('Failed to open external URL', e);
       return { ok: false, error: (e as Error).message };
     }
   });
