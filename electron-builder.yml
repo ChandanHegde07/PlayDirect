@@ -41,5 +41,5 @@ nsis:
 
 publish:
   provider: github
-  owner: your-org
-  repo: playdirect
+  owner: ChandanHegde07
+  repo: PlayDirect
